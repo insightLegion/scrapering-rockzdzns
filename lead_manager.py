@@ -13,8 +13,23 @@ def merge_and_clean_leads():
     for f in csv_files:
         try:
             df = pd.read_csv(f)
+            # Detect platform from filename
+            platform = "Unknown"
+            if "twitter" in f.lower() or "x.com" in f.lower():
+                platform = "Twitter/X"
+            elif "instagram" in f.lower() or "ig" in f.lower():
+                platform = "Instagram"
+            elif "linkedin" in f.lower():
+                platform = "LinkedIn"
+            elif "google" in f.lower() or "dork" in f.lower():
+                platform = "Google Discovery"
+            
+            # Add Platform column if missing
+            if "Platform" not in df.columns:
+                df["Platform"] = platform
+            
             dfs.append(df)
-            print(f"Loaded {len(df)} leads from {f}")
+            print(f"Loaded {len(df)} leads from {f} (Platform: {platform})")
         except Exception as e:
             print(f"Error loading {f}: {e}")
 
@@ -27,14 +42,24 @@ def merge_and_clean_leads():
     # Initial count
     initial_count = len(master_df)
 
-    # Deduplicate by Username (case-insensitive)
-    master_df['Username'] = master_df['Username'].str.lower().str.strip()
-    master_df.drop_duplicates(subset=['Username'], inplace=True)
+    # Clean Username
+    if 'Username' in master_df.columns:
+        master_df['Username'] = master_df['Username'].astype(str).str.lower().str.strip()
+        # Remove @ prefix for consistency
+        master_df['Username'] = master_df['Username'].str.replace('@', '', regex=False)
+        
+    # Deduplicate by Username and Platform (same user on diff platforms is fine, but same user on same platform is dupe)
+    master_df.drop_duplicates(subset=['Username', 'Platform'], inplace=True)
 
-    # Sort by Follower count (descending)
-    if 'Followers' in master_df.columns:
-        master_df.sort_values(by='Followers', ascending=False, inplace=True)
+    # Ensure all required columns exist
+    required_cols = ['Platform', 'Username', 'Name', 'Bio', 'Link', 'Niche']
+    for col in required_cols:
+        if col not in master_df.columns:
+            master_df[col] = ""
 
+    # Sort
+    master_df = master_df[required_cols] # Keep only relevant columns in specific order
+    
     # Final count
     final_count = len(master_df)
 
