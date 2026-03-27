@@ -1,0 +1,6 @@
+playwright
+playwright-stealth
+pandas
+beautifulsoup4
+openpyxl
+python-dotenv
